@@ -279,7 +279,7 @@ eot;
         if ($default !== '') {
             return $default;
         }
-        if (count($argv) >= $p + 1) {
+        if (count($argv) > $p + 1) {
             return $this->removeTrailSlash($argv[$p + 1]);
         }
         return '';
@@ -472,6 +472,7 @@ eot;
         $this->rooturl = $this->fixSeparator($this->rooturl);
         $this->fileGen = $this->fixSeparator($this->fileGen);
         $this->externalPath = $this->fixSeparator($this->externalPath);
+        $this->excludePath = $this->fixSeparator($this->excludePath);
         if ($this->rooturl) {
             $this->baseGen = $this->dirNameLinux($this->fileGen . '/' . $this->getFileName());
             [$files, $json] = $this->listFolderFiles($this->rooturl);
@@ -518,8 +519,8 @@ eot;
                             $dir = $this->genPath($dirOriginal); //folder/subfolder/f1
                             $full = $dir . '/' . $item; ///folder/subfolder/f1/F1.php
                         } else {
-                            //$dir = $dirOriginal; //D:/Dropbox/www/currentproject/AutoLoadOne/examples/folder
-                            $full = $dirOriginal . '/' . $item; //D:/Dropbox/www/currentproject/AutoLoadOne/examples/folder/NaturalClass.php
+                            //$dir = $dirOriginal; //D:/Dropbox/www/wip/AutoLoadOne/examples/folder
+                            $full = $dirOriginal . '/' . $item; //D:/Dropbox/www/wip/AutoLoadOne/examples/folder/NaturalClass.php
                         }
                         $autoruns[] = $full;
                         $autorunsFromJson[] = $full;
@@ -535,8 +536,8 @@ eot;
                         $dir = $this->genPath($dirOriginal); //folder/subfolder/f1
                         $full = $this->genPath($f); ///folder/subfolder/f1/F1.php
                     } else {
-                        $dir = dirname($f); //D:/Dropbox/www/currentproject/AutoLoadOne/examples/folder
-                        $full = $f; //D:/Dropbox/www/currentproject/AutoLoadOne/examples/folder/NaturalClass.php
+                        $dir = dirname($f); //D:/Dropbox/www/wip/AutoLoadOne/examples/folder
+                        $full = $f; //D:/Dropbox/www/wip/AutoLoadOne/examples/folder/NaturalClass.php
                     }
                     $urlFull = $this->dirNameLinux($full); ///folder/subfolder/f1
                     $tmpArr = explode('/', $f); //F1.php
@@ -878,6 +879,11 @@ eot;
     }
 
     /**
+     * It checks if a path is inside the list of exclusions.<br>
+     * Both the path and the exclusion are normalized (windows separators, leading "./" and
+     * leading "/" are removed), so "\folder", "/folder", "./folder" and "folder" are equivalents.<br>
+     * It also supports wildcards: "folder/*" (path that starts with) and "*folder" (path that ends with).
+     *
      * @param string   $path
      * @param string[] $exclusions
      *
@@ -885,7 +891,11 @@ eot;
      */
     private function inExclusion(string $path, array $exclusions): bool
     {
+        // we normalize the path: windows separators, leading "./" and leading "/" are removed
+        $path = ltrim(preg_replace('~^(?:\./)+~', '', str_replace('\\', '/', $path)), '/');
         foreach ($exclusions as $ex) {
+            // we normalize the exclusion: windows separators, leading "./" and leading "/" are removed
+            $ex = ltrim(preg_replace('~^(?:\./)+~', '', str_replace('\\', '/', trim($ex))), '/');
             if ($ex !== '') {
                 if ($ex[strlen($ex) - 1] === '*') {
                     $bool = $this->startwith($path, substr($ex, 0, -1));
@@ -894,7 +904,7 @@ eot;
                     }
                 }
                 if ($ex[0] === '*') {
-                    $bool = $this->endswith($path, $ex);
+                    $bool = $this->endswith($path, substr($ex, 1));
                     if ($bool) {
                         return true;
                     }
